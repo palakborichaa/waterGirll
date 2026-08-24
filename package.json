@@ -1,0 +1,26 @@
+{
+  "name": "water-girl",
+  "version": "1.0.0",
+  "description": "A cute desktop water reminder",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "build": {
+    "appId": "com.palak.watergirl",
+    "productName": "Water Girl",
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.healthcare-fitness"
+    },
+    "files": [
+      "**/*",
+      "!node_modules/.cache/**/*"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^41.7.1",
+    "electron-builder": "^26.15.3"
+  }
+}

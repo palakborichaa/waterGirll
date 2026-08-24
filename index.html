@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Water Girl</title>
+
+
+    <style>
+
+        * {
+
+            margin: 0;
+
+            padding: 0;
+
+            box-sizing: border-box;
+
+        }
+
+
+        html,
+        body {
+
+            width: 100%;
+
+            height: 100%;
+
+            background: transparent;
+
+            overflow: hidden;
+
+        }
+
+
+        body {
+
+            display: flex;
+
+            align-items: flex-end;
+
+            justify-content: center;
+
+            user-select: none;
+
+            pointer-events: none;
+
+        }
+
+
+        #girl {
+
+            width: 350px;
+
+            height: 400px;
+
+            display: block;
+
+            object-fit: contain;
+
+            background: transparent;
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <video
+        id="girl"
+        muted
+        playsinline
+        preload="auto"
+    ></video>
+
+
+    <script>
+
+
+        // ============================================================
+        // VIDEO ELEMENT
+        // ============================================================
+
+        const girl =
+            document.getElementById("girl");
+
+
+        girl.src =
+            "assets/girl/watergirl.webm";
+
+
+        // ============================================================
+        // SCREEN POSITIONS
+        // ============================================================
+
+        // Completely outside the left side
+
+        const START_X = -280;
+
+
+        // Where Water Girl stops
+
+        const STOP_X = 250;
+
+
+        // ============================================================
+        // VIDEO TIMELINE
+        // ============================================================
+
+        // Walking onto the screen
+
+        const WALK_IN_START = 0.0;
+
+        const WALK_IN_END = 2.3;
+
+
+        // Standing / talking
+
+        const TALK_START = 2.3;
+
+        const WALK_OUT_START = 9.35;
+
+
+        // Walking away
+
+        const WALK_OUT_END = 11.9;
+
+
+        // ============================================================
+        // REPEAT SETTINGS
+        // ============================================================
+
+        // TESTING:
+        // Start Water Girl again 20 seconds
+        // after the previous animation finishes.
+
+        const REPEAT_INTERVAL = 45 * 60 * 1000;
+
+
+        // ============================================================
+        // STATE
+        // ============================================================
+
+        let animationRunning = false;
+
+        let lastPosition = null;
+
+        let repeatTimer = null;
+
+
+        // ============================================================
+        // MOVE ELECTRON WINDOW
+        // ============================================================
+
+        function moveGirl(x) {
+
+            x = Math.round(x);
+
+
+            // Prevent unnecessary IPC calls
+
+            if (x === lastPosition) {
+
+                return;
+
+            }
+
+
+            lastPosition = x;
+
+
+            if (
+                window.waterGirl &&
+                window.waterGirl.moveX
+            ) {
+
+                window.waterGirl.moveX(x);
+
+            }
+
+        }
+
+
+        // ============================================================
+        // CALCULATE WINDOW POSITION FROM VIDEO TIME
+        // ============================================================
+
+        function updateWindowPosition() {
+
+            if (!animationRunning) {
+
+                return;
+
+            }
+
+
+            const time =
+                girl.currentTime;
+
+
+            // ========================================================
+            // WALKING INTO SCREEN
+            // ========================================================
+
+            if (
+                time >= WALK_IN_START &&
+                time < WALK_IN_END
+            ) {
+
+
+                const progress =
+                    (
+                        time -
+                        WALK_IN_START
+                    ) /
+                    (
+                        WALK_IN_END -
+                        WALK_IN_START
+                    );
+
+
+                const x =
+                    START_X +
+                    (
+                        STOP_X -
+                        START_X
+                    ) *
+                    progress;
+
+
+                moveGirl(x);
+
+            }
+
+
+            // ========================================================
+            // STANDING / TALKING
+            // ========================================================
+
+            else if (
+                time >= TALK_START &&
+                time < WALK_OUT_START
+            ) {
+
+
+                // Keep the window completely still
+
+                moveGirl(STOP_X);
+
+            }
+
+
+            // ========================================================
+            // WALKING OUT
+            // ========================================================
+
+            else if (
+                time >= WALK_OUT_START &&
+                time < WALK_OUT_END
+            ) {
+
+
+                const progress =
+                    (
+                        time -
+                        WALK_OUT_START
+                    ) /
+                    (
+                        WALK_OUT_END -
+                        WALK_OUT_START
+                    );
+
+
+                const x =
+                    STOP_X -
+                    (
+                        STOP_X -
+                        START_X
+                    ) *
+                    progress;
+
+
+                moveGirl(x);
+
+            }
+
+
+            // ========================================================
+            // VIDEO FINISHED
+            // ========================================================
+
+            else if (
+                time >= WALK_OUT_END
+            ) {
+
+                moveGirl(START_X);
+
+            }
+
+
+            // Continue checking video time
+
+            requestAnimationFrame(
+                updateWindowPosition
+            );
+
+        }
+
+
+        // ============================================================
+        // START WATER GIRL
+        // ============================================================
+
+        async function runWaterGirl() {
+
+
+            if (animationRunning) {
+
+                return;
+
+            }
+
+
+            animationRunning = true;
+
+            lastPosition = null;
+
+
+            console.log(
+                "Water Girl starting..."
+            );
+
+
+            // --------------------------------------------------------
+            // Put her outside the screen first
+            // --------------------------------------------------------
+
+            moveGirl(START_X);
+
+
+            // --------------------------------------------------------
+            // Start video from beginning
+            // --------------------------------------------------------
+
+            girl.currentTime = 0;
+
+
+            // Slow down walking animation
+
+            girl.playbackRate = 0.75;
+
+
+            try {
+
+                await girl.play();
+
+            }
+
+            catch (error) {
+
+                console.error(
+                    "Could not play Water Girl video:",
+                    error
+                );
+
+
+                animationRunning = false;
+
+                return;
+
+            }
+
+
+            // --------------------------------------------------------
+            // Start synchronizing window with video
+            // --------------------------------------------------------
+
+            requestAnimationFrame(
+                updateWindowPosition
+            );
+
+        }
+
+
+        // ============================================================
+        // VIDEO FINISHED
+        // ============================================================
+
+        girl.addEventListener(
+            "ended",
+            () => {
+
+
+                console.log(
+                    "Water Girl video finished."
+                );
+
+
+                // Make sure she is completely
+                // outside the screen
+
+                moveGirl(START_X);
+
+
+                animationRunning = false;
+
+
+                // ====================================================
+                // WAIT 20 SECONDS
+                // ====================================================
+
+                console.log(
+                    "Water Girl will return in 20 seconds..."
+                );
+
+
+                clearTimeout(
+                    repeatTimer
+                );
+
+
+                repeatTimer = setTimeout(
+                    () => {
+
+                        runWaterGirl();
+
+                    },
+                    REPEAT_INTERVAL
+                );
+
+            }
+        );
+
+
+        // ============================================================
+        // VIDEO READY
+        // ============================================================
+
+        girl.addEventListener(
+            "canplay",
+            () => {
+
+
+                console.log(
+                    "Water Girl video loaded."
+                );
+
+
+                // Start the first animation immediately
+
+                runWaterGirl();
+
+            },
+            {
+                once: true
+            }
+        );
+
+
+        // ============================================================
+        // VIDEO ERROR
+        // ============================================================
+
+        girl.addEventListener(
+            "error",
+            () => {
+
+
+                console.error(
+                    "Could not load Water Girl video."
+                );
+
+
+                console.error(
+                    "Expected file:",
+                    "assets/girl/watergirl.webm"
+                );
+
+            }
+        );
+
+
+    </script>
+
+
+</body>
+
+</html>
